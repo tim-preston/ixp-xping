@@ -298,7 +298,7 @@ func sendPeerProbes(sendingIP, peer string, pollRate time.Duration, localBindPor
 			metricFlowPacketsSent.WithLabelValues(
 				runtimeConfig.ResolveFriendlyName(sendingAddr.IP),
 				runtimeConfig.ResolveFriendlyName(peerAddress.IP),
-				fmt.Sprint(peerAddress.Port)).Add(float64(replyDelta))
+				fmt.Sprint(peerAddress.Port)).Add(float64(probeDelta))
 			probeDelta = 0
 
 			metricFlowPacketsReceived.WithLabelValues(
