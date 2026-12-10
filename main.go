@@ -254,17 +254,16 @@ func sendPeerProbes(sendingIP, peer string, pollRate time.Duration, localBindPor
 		}
 	}()
 
-	packetN := 1 // a 64bit unit that tracks how many packets this prober has sent out
+	packetN := 1 // a 64bit uint that tracks how many packets this prober has sent out
+	probeDelta := 0 // a 64bit uint that tracks how many packets this prober has sent since metrics were last updated
+	replyDelta := 0 // a 64bit uint that tracks how many packets this prober has sent since metrics were last updated
 
 	for {
 		select {
 		case PP := <-replies:
 			lossTrackingRing.Write(PP.Seq)
 			lagTrackingRing.Write(uint64(PP.Latency.Microseconds()))
-			metricFlowPacketsReceived.WithLabelValues(
-				runtimeConfig.ResolveFriendlyName(sendingAddr.IP),
-				runtimeConfig.ResolveFriendlyName(peerAddress.IP),
-				fmt.Sprint(peerAddress.Port)).Inc()
+			replyDelta++
 		case <-poll.C:
 			packet := makeProbePacket(uint64(packetN))
 			n, _, err := sendingSocket.WriteMsgUDP(
@@ -280,10 +279,7 @@ func sendPeerProbes(sendingIP, peer string, pollRate time.Duration, localBindPor
 				log.Fatalf("Failed to send probe packet! %v, aborting", err)
 			}
 			packetN++
-			metricFlowPacketsSent.WithLabelValues(
-				runtimeConfig.ResolveFriendlyName(sendingAddr.IP),
-				runtimeConfig.ResolveFriendlyName(peerAddress.IP),
-				fmt.Sprint(peerAddress.Port)).Inc()
+			probeDelta++
 			bufferPool.Put(packet)
 		case <-updateMetricsTick.C:
 			loss := lossTrackingRing.GetPacketLoss(uint64(packetN))
@@ -298,6 +294,18 @@ func sendPeerProbes(sendingIP, peer string, pollRate time.Duration, localBindPor
 				runtimeConfig.ResolveFriendlyName(sendingAddr.IP),
 				runtimeConfig.ResolveFriendlyName(peerAddress.IP),
 				fmt.Sprint(peerAddress.Port)).Set(float64(lag))
+
+			metricFlowPacketsSent.WithLabelValues(
+				runtimeConfig.ResolveFriendlyName(sendingAddr.IP),
+				runtimeConfig.ResolveFriendlyName(peerAddress.IP),
+				fmt.Sprint(peerAddress.Port)).Add(float64(probeDelta))
+			probeDelta = 0
+
+			metricFlowPacketsReceived.WithLabelValues(
+				runtimeConfig.ResolveFriendlyName(sendingAddr.IP),
+				runtimeConfig.ResolveFriendlyName(peerAddress.IP),
+				fmt.Sprint(peerAddress.Port)).Add(float64(replyDelta))
+			replyDelta = 0
 		}
 	}
 }
