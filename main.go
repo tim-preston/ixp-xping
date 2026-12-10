@@ -254,9 +254,9 @@ func sendPeerProbes(sendingIP, peer string, pollRate time.Duration, localBindPor
 		}
 	}()
 
-	packetN := 1 // a 64bit unit that tracks how many packets this prober has sent out
-	probeDelta := 0 // a 64bit unit that tracks how many packets this prober has sent since metrics were last updated
-	replyDelta := 0 // a 64bit unit that tracks how many packets this prober has sent since metrics were last updated
+	packetN := 1 // a 64bit uint that tracks how many packets this prober has sent out
+	probeDelta := 0 // a 64bit uint that tracks how many packets this prober has sent since metrics were last updated
+	replyDelta := 0 // a 64bit uint that tracks how many packets this prober has sent since metrics were last updated
 
 	for {
 		select {
@@ -298,13 +298,13 @@ func sendPeerProbes(sendingIP, peer string, pollRate time.Duration, localBindPor
 			metricFlowPacketsSent.WithLabelValues(
 				runtimeConfig.ResolveFriendlyName(sendingAddr.IP),
 				runtimeConfig.ResolveFriendlyName(peerAddress.IP),
-				fmt.Sprint(peerAddress.Port)).Inc()
+				fmt.Sprint(peerAddress.Port)).Add(float64(replyDelta))
 			probeDelta = 0
 
 			metricFlowPacketsReceived.WithLabelValues(
 				runtimeConfig.ResolveFriendlyName(sendingAddr.IP),
 				runtimeConfig.ResolveFriendlyName(peerAddress.IP),
-				fmt.Sprint(peerAddress.Port)).Add(replyDelta)
+				fmt.Sprint(peerAddress.Port)).Add(float64(replyDelta))
 			replyDelta = 0
 		}
 	}
